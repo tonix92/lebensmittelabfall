@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lebensmittelabfall-Erfassung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ec,#121a16);--card:light-dark(#fff,#1b2620);--ink:light-dark(#14201a,#eef2ee);--mut:light-dark(#5b6a61,#9fb0a5);--line:light-dark(#dcd9cf,#2c3a32);--brand:light-dark(#1f4d3a,#2f6b51);--acc:#e2482f;--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td:first-child{grid-row:span 5}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--brand);color:#fff;padding:20px 16px 72px}
+header .in{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,6vw,44px);font-weight:800}
+header p{margin:6px 0 0;opacity:.85}
+#st{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.14);padding:6px 12px;border-radius:99px;font-size:14px}
+#st i{width:10px;height:10px;border-radius:50%;background:#f3c04a}
+#st.on i{background:#6ee7a8}#st.off i{background:var(--acc)}
+main{max-width:1100px;margin:-56px auto 0;padding:0 16px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+</style>
+<header><div class="in"><div><h1>Lebensmittelabfall</h1><p>Jeden Abfall erfassen – wird sofort ans System gesendet.</p></div><span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span id="st"><i></i><span id="stt">Verbinde mit dem System…</span></span><button id="setb" type="button" style="min-height:36px;border:0;border-radius:99px;padding:6px 14px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;font-size:14px">⚙ Einrichtung</button></span></div></header>
+<style>
+#setup{max-width:560px;margin:-56px auto 16px;padding:0 16px;position:relative;z-index:1}
+#setup form{display:grid;gap:12px}
+#setup:not([hidden])+main{margin-top:0}
+</style>
+<section id="setup" hidden><div class="card"><form id="sf" novalidate>
+<h2 style="font-size:22px">Einrichtung</h2>
+<p style="color:var(--mut);margin:0;font-size:14px">Einmal pro Gerät: Web-App-URL aus Google Apps Script und PIN eingeben (siehe README).</p>
+<label for="surl">Web-App-URL<input id="surl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+<label for="spin">PIN<input id="spin" type="password" inputmode="numeric" autocomplete="off"></label>
+<button id="ssave" type="submit" style="min-height:52px;border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer">Speichern &amp; verbinden</button>
+<p id="smsg" style="margin:0;font-weight:600"></p>
+</form></div></section>
+<main>
+<style>
+form{display:grid;gap:14px}
+form h2{font-size:22px}
+label{display:grid;gap:6px;font-weight:600;font-size:14px}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:64px;resize:vertical}
+.row{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:8px 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+#send{min-height:56px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-family:Archivo,sans-serif;font-weight:700;font-size:18px;cursor:pointer}
+#send:disabled{opacity:.5;cursor:not-allowed}
+#msg{min-height:22px;font-weight:600;margin:0}
+#msg.ok{color:var(--ok)}#msg.err{color:var(--acc)}
+.scan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.scan .cam{min-height:48px;padding:0 16px;display:flex;align-items:center;border-radius:10px;background:var(--brand);color:#fff;cursor:pointer;font-size:16px}
+#bc{font-size:18px;letter-spacing:.04em;border-color:var(--brand)}
+.hit{margin:0;padding:12px 14px;border-radius:10px;background:var(--bg);border-inline-start:5px solid var(--ok);font-weight:600}
+#newp:not([hidden]){display:flex;align-items:center;gap:10px}
+.hit.miss{border-color:var(--acc)}
+.tiles{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px}
+.tile{flex:none;width:104px;scroll-snap-align:start;display:grid;gap:6px;padding:6px;border-radius:12px;border:2px solid var(--line);background:var(--bg);cursor:pointer;text-align:center;font-size:13px;font-weight:600;line-height:1.2}
+.tile[aria-pressed=true]{border-color:var(--acc)}
+.pic,.tile img{width:100%;aspect-ratio:1;border-radius:8px;object-fit:cover;display:grid;place-items:center;background:var(--brand);color:#fff;font-family:Archivo,sans-serif;font-size:26px;font-weight:800}
+.hit{display:flex;gap:12px;align-items:center}.hit img{width:64px;height:64px;border-radius:8px;object-fit:cover;flex:none}
+.step{display:flex;gap:8px}.step button{min-width:48px;min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;cursor:pointer}
+</style>
+<section class="card">
+<form id="f" novalidate>
+<h2>Neuer Eintrag</h2>
+<div class="scan">
+<label for="bc">Barcode<input id="bc" name="bc" inputmode="numeric" autocomplete="off" placeholder="Scannen oder eintippen, dann Enter"></label>
+<label class="cam" for="pic">📷 Foto<input id="pic" type="file" accept="image/*" capture="environment" hidden></label>
+</div>
+<p id="hit" class="hit" hidden></p>
+<div id="tilew" hidden><div style="font-weight:600;font-size:14px;margin-bottom:6px">Oder Produkt antippen</div><div class="tiles" id="tiles"></div></div>
+<label id="newp" hidden><input id="savep" type="checkbox" style="width:24px;min-height:24px" checked> Als neues Produkt mit diesem Barcode speichern</label>
+<label for="prod">Produkt<input id="prod" name="prod" required placeholder="z. B. Weißbrot" autocomplete="off" list="prods"></label>
+<datalist id="prods"></datalist>
+<div><div style="font-weight:600;font-size:14px;margin-bottom:6px">Kategorie</div><div class="chips" id="cats"></div></div>
+<div class="row">
+<label for="qty">Menge<span class="step"><button type="button" id="minus" aria-label="Weniger">−</button><input id="qty" name="qty" type="number" inputmode="decimal" min="0" step="any" required placeholder="0"><button type="button" id="plus" aria-label="Mehr">+</button></span></label>
+<label for="unit">Einheit<select id="unit" name="unit"><option>kg</option><option>Stück</option><option>Liter</option><option>Portion</option></select></label>
+</div>
+<div><div style="font-weight:600;font-size:14px;margin-bottom:6px">Grund</div><div class="chips" id="rsn"></div></div>
+<div class="row">
+<label for="cost">Geschätzte Kosten (€)<input id="cost" name="cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="optional"></label>
+<label for="loc">Ort / Bereich<input id="loc" name="loc" placeholder="z. B. Küche" autocomplete="off"></label>
+</div>
+<label for="who">Erfasst von<input id="who" name="who" placeholder="Ihr Name" autocomplete="name"></label>
+<label for="note">Notiz<textarea id="note" name="note" placeholder="optional"></textarea></label>
+<button id="send" type="submit" disabled>An System senden</button>
+<p id="msg" role="status" aria-live="polite"></p>
+</form>
+</section>
+<style>
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.kp div{background:var(--bg);border-radius:12px;padding:12px}
+.kp b{display:block;font-family:Archivo,sans-serif;font-size:clamp(20px,4vw,28px)}
+.kp span{font-size:13px;color:var(--mut)}
+h3{font-family:Archivo,sans-serif;font-size:17px;margin:18px 0 10px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar div{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--acc);border-radius:7px}
+.bar em{font-style:normal;text-align:end;color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:18px}
+.tools select{width:auto;min-height:44px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line)}
+li b{font-weight:600}
+li small{grid-column:1;color:var(--mut);font-size:13px}
+li .q{font-family:Archivo,sans-serif;font-weight:700;text-align:end}
+li .x{grid-column:2;justify-self:end;border:0;background:none;color:var(--mut);cursor:pointer;min-height:32px;font-size:13px;text-decoration:underline}
+.empty{color:var(--mut);padding:16px 0}
+</style>
+<section class="card" aria-label="Übersicht und Liste">
+<div class="kp"><div><b id="kd">0 kg</b><span>Heute</span></div><div><b id="kw">0 kg</b><span>Letzte 7 Tage</span></div><div><b id="kc">€0</b><span>Kosten, 7 Tage</span></div></div>
+<h3>Nach Grund (7 Tage, Anzahl Einträge)</h3>
+<div id="bars"><p class="empty">Noch keine Daten.</p></div>
+<div class="tools"><h3 style="margin:0">Einträge</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="per" aria-label="Zeitraum"><option value="1">Heute</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option><option value="0">Alle</option></select><button class="btn" id="csv" type="button">CSV kopieren</button></div></div>
+<ul id="list"><li class="empty">Wird geladen…</li></ul>
+</section>
+<style>
+.wide{grid-column:1/-1}
+.wide h2{font-size:22px}
+.ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+details{margin-top:14px;background:var(--bg);border-radius:12px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details textarea{min-height:140px;font-family:ui-monospace,monospace;font-size:14px;margin:10px 0}
+.hint{color:var(--mut);font-size:14px;margin:6px 0}
+.imp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:end}
+td img,td .pic{width:44px;height:44px;font-size:15px;border-radius:6px;object-fit:cover}
+.sm{min-height:36px;padding:4px 10px;font-size:14px;display:inline-flex;align-items:center}
+.addf{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:10px;align-items:end}
+#psearch{max-width:320px}
+</style>
+<section class="card wide" aria-label="Produktliste">
+<div class="ph"><h2>Produktliste <small id="pcount" style="font-family:Figtree;font-weight:400;font-size:15px;color:var(--mut)"></small></h2><input id="psearch" type="search" placeholder="Produkt oder Barcode suchen" aria-label="Produkt suchen"></div>
+<details id="addd"><summary>Produkt hinzufügen (mit Foto)</summary>
+<form id="af" class="addf" novalidate>
+<label for="an">Name<input id="an" required placeholder="z. B. Bagel Pastrami"></label>
+<label for="ab">Barcode (optional)<input id="ab" inputmode="numeric" autocomplete="off"></label>
+<label for="ac">Kategorie<select id="ac"></select></label>
+<label for="au">Einheit<select id="au"><option>Stück</option><option>kg</option><option>Liter</option><option>Portion</option></select></label>
+<label for="ap">Preis pro Einheit (€)<input id="ap" type="number" inputmode="decimal" min="0" step="0.01"></label>
+<label for="af1">Foto<input id="af1" type="file" accept="image/*"></label>
+<button class="btn" id="asave" type="submit" style="background:var(--brand);color:#fff;border-color:var(--brand);min-height:48px">Produkt speichern</button>
+</form><p id="amsg" class="hint" role="status" aria-live="polite"></p></details>
+<details id="impd"><summary>Liste importieren (CSV / Excel kopieren)</summary>
+<p class="hint">Eine Zeile pro Produkt: <b>Barcode; Name; Kategorie; Einheit; Preis pro Einheit (€)</b>. Nur Barcode und Name sind Pflicht. Aus Excel einfach die Spalten kopieren und hier einfügen. Gleicher Barcode wird überschrieben.</p>
+<textarea id="ptext" placeholder="4006381333931;Laugenbrezel;Brot &amp; Backwaren;Stück;0,45&#10;4011800420415;Vollmilch 1L;Milchprodukte &amp; Eier;Liter;1,19"></textarea>
+<div class="imp"><button class="btn" id="pimp" type="button">Importieren</button><label class="btn" for="pfile" style="display:inline-flex;align-items:center">CSV-Datei wählen<input id="pfile" type="file" accept=".csv,.txt,text/csv,text/plain" hidden></label><span id="pmsg" role="status" aria-live="polite"></span></div>
+</details>
+<div class="scroll"><table class="stack"><thead><tr><th>Foto</th><th>Barcode</th><th>Name</th><th>Kategorie</th><th>Einheit</th><th>Preis</th><th></th></tr></thead><tbody id="ptab"><tr><td colspan="7" class="empty">Wird geladen…</td></tr></tbody></table></div>
+</section>
+</main>
+<script src="defaults.js"></script>
+<script type="module">
+{
+const CATS=['Brot & Backwaren','Obst & Gemüse','Fleisch & Fisch','Milchprodukte & Eier','Zubereitete Speisen','Getränke','Sonstiges'];
+const RSN=['Abgelaufen','Verdorben','Überproduktion','Vom Gast zurück','Beschädigt','Zubereitungsfehler','Sonstiges'];
+const $=i=>document.getElementById(i);
+let cfg={};try{cfg=JSON.parse(localStorage.getItem('fw-cfg')||'{}')}catch(e){}
+async function api(action,data={}){if(!cfg.url)throw new Error('Nicht eingerichtet');
+  const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,pin:cfg.pin,...data})});
+  const j=await r.json().catch(()=>({error:'Ungültige Antwort vom System'}));if(j.error)throw new Error(j.error);return j}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cat='',rsn='',rows=[],db=false,busy=false,prods=new Map(),bcIdx=new Map(),cur=null,curId='',costTouched=false;
+const chips=(el,arr,set)=>{el.innerHTML=arr.map(a=>`<button type="button" aria-pressed="false">${esc(a)}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));set(b.textContent)}};
+const pick=(el,v)=>{let f=false;el.querySelectorAll('button').forEach(x=>{const m=x.textContent===v;f=f||m;x.setAttribute('aria-pressed',m)});return f};
+chips($('cats'),CATS,v=>cat=v);chips($('rsn'),RSN,v=>rsn=v);
+try{$('who').value=localStorage.getItem('fw-who')||'';$('loc').value=localStorage.getItem('fw-loc')||''}catch(e){}
+const status=(cls,t)=>{$('st').className=cls;$('stt').textContent=t};
+const msg=(cls,t)=>{$('msg').className=cls;$('msg').textContent=t};
+const kg=r=>r.unit==='kg'?r.qty:r.unit==='Liter'?r.qty:0;
+const fmt=n=>(Math.round(n*10)/10).toLocaleString('de-DE');
+const dayStart=d=>{const x=new Date();x.setHours(0,0,0,0);x.setDate(x.getDate()-d+1);return x.getTime()};
+function render(){
+  const t0=dayStart(1),w0=dayStart(7);
+  const today=rows.filter(r=>r.ts>=t0),week=rows.filter(r=>r.ts>=w0);
+  $('kd').textContent=fmt(today.reduce((s,r)=>s+kg(r),0))+' kg';
+  $('kw').textContent=fmt(week.reduce((s,r)=>s+kg(r),0))+' kg';
+  $('kc').textContent='€'+week.reduce((s,r)=>s+(r.cost||0),0).toFixed(2);
+  const c={};week.forEach(r=>c[r.reason]=(c[r.reason]||0)+1);
+  const e=Object.entries(c).sort((a,b)=>b[1]-a[1]),mx=e[0]?.[1]||1;
+  $('bars').innerHTML=e.length?e.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><div><i style="width:${v/mx*100}%"></i></div><em>${v}</em></div>`).join(''):'<p class="empty">Noch keine Daten.</p>';
+  const p=+$('per').value,f=p?rows.filter(r=>r.ts>=dayStart(p)):rows;
+  $('list').innerHTML=f.length?f.map(r=>`<li><b>${esc(r.product)} <small style="font-weight:400">· ${esc(r.category)}</small></b><span class="q">${esc(fmt(r.qty))} ${esc(r.unit)}</span><small>${esc(new Date(r.ts).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}))} · ${esc(r.reason)}${r.cost?' · €'+esc(r.cost.toFixed(2)):''}${r.loc?' · '+esc(r.loc):''}${r.who?' · '+esc(r.who):''}${r.note?' — '+esc(r.note):''}${r.barcode?' · #'+esc(r.barcode):''}</small><button class="x" data-id="${esc(r.id)}" type="button">Löschen</button></li>`).join(''):'<li class="empty">Keine Einträge in diesem Zeitraum.</li>';
+  $('prods').innerHTML=[...new Set(rows.map(r=>r.product))].slice(0,40).map(p=>`<option value="${esc(p)}">`).join('');
+}
+$('per').onchange=render;
+$('list').onclick=async e=>{const b=e.target.closest('.x');if(!b||!db)return;
+  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Löschen bestätigen';setTimeout(()=>{b.dataset.c='';b.textContent='Löschen'},4000);return}
+  try{await api('delEntry',{id:b.dataset.id});await load()}catch(err){msg('err','Löschen fehlgeschlagen: '+(err.message||err))}};
+$('csv').onclick=async()=>{const h=['datum','barcode','produkt','kategorie','menge','einheit','grund','kosten_eur','ort','erfasst_von','notiz'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const t=[h.join(',')].concat(rows.map(r=>[new Date(r.ts).toLocaleString('sv-SE'),r.barcode,r.product,r.category,r.qty,r.unit,r.reason,r.cost??'',r.loc,r.who,r.note].map(q).join(','))).join('\n');
+  try{await navigator.clipboard.writeText(t);msg('ok','CSV kopiert ('+rows.length+' Zeilen).')}catch(e){msg('err','Kopieren ist in dieser Ansicht nicht erlaubt.')}};
+$('f').onsubmit=async e=>{e.preventDefault();if(!db||busy)return;
+  const product=$('prod').value.trim(),qty=parseFloat($('qty').value);
+  if(!product)return msg('err','Bitte Produkt eingeben.'),$('prod').focus();
+  if(!cat)return msg('err','Bitte Kategorie wählen.');
+  if(!(qty>0))return msg('err','Bitte eine Menge größer als 0 eingeben.'),$('qty').focus();
+  if(!rsn)return msg('err','Bitte Grund wählen.');
+  const cost=parseFloat($('cost').value);
+  const bc=clean($('bc').value);
+  const r={barcode:bc,product,category:cat,qty,unit:$('unit').value,reason:rsn,cost:cost>=0?cost:null,loc:$('loc').value.trim(),who:$('who').value.trim(),note:$('note').value.trim(),ts:Date.now()};
+  const id=r.ts.toString(36)+Math.random().toString(36).slice(2,7);
+  busy=true;$('send').disabled=true;msg('','Wird gesendet…');
+  try{await api('addEntry',{entry:{id,...r}});
+    if(bc&&!bcIdx.has(bc)&&$('savep').checked){try{await api('saveProduct',{id:bc,product:{barcode:bc,name:product,category:cat,unit:r.unit,price:r.cost!=null?Math.round(r.cost/qty*100)/100:null}})}catch(e){}}
+    load();
+    try{localStorage.setItem('fw-who',r.who);localStorage.setItem('fw-loc',r.loc)}catch(e){}
+    msg('ok','✓ Ans System gesendet: '+product+' — '+fmt(qty)+' '+r.unit);
+    ['bc','prod','qty','cost','note'].forEach(i=>$(i).value='');cat=rsn='';cur=null;curId='';markTiles();costTouched=false;$('hit').hidden=true;$('newp').hidden=true;document.querySelectorAll('.chips button').forEach(b=>b.setAttribute('aria-pressed','false'));$('bc').focus();
+  }catch(err){msg('err','Nicht gesendet: '+(err.message||err)+'. Bitte erneut versuchen.')}
+  busy=false;$('send').disabled=false};
+function clean(v){return String(v||'').trim().replace(/[^0-9A-Za-z_-]/g,'').slice(0,64)}
+function setCost(){const p=cur?.price,q=parseFloat($('qty').value);if(!costTouched&&p>0&&q>0)$('cost').value=(p*q).toFixed(2)}
+function lookup(){const bc=clean($('bc').value);$('bc').value=bc;const h=$('hit');
+  if(!bc){h.hidden=true;$('newp').hidden=true;cur=null;return}
+  const id=bcIdx.get(bc);h.hidden=false;
+  if(id)selectP(id);
+  else{cur=null;curId='';markTiles();h.className='hit miss';h.textContent='Unbekannter Barcode '+bc+' – Produkt bitte unten eintragen.';$('newp').hidden=false;$('prod').focus()}}
+const src=u=>{u=String(u||'');return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)||/^https:\/\//.test(u)||/^[\w./-]+$/.test(u)&&!u.includes('..')?u:''};const blob=u=>esc(src(u));
+const ini=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const bcOf=(id,p)=>p.barcode||(id.startsWith('p-')?'':id);
+function markTiles(){$('tiles').querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',t.dataset.id===curId))}
+function selectP(id){const p=prods.get(id);if(!p)return;cur=p;curId=id;const h=$('hit');h.hidden=false;h.className='hit';h.replaceChildren();
+  if(p.img){const i=new Image();i.src=src(p.img);i.alt='';h.append(i)}
+  h.append('✓ '+p.name+(p.price?' · €'+Number(p.price).toFixed(2)+' / '+(p.unit||'Einheit'):''));
+  $('newp').hidden=true;$('bc').value=bcOf(id,p);markTiles();
+  $('prod').value=p.name||'';if(p.category){pick($('cats'),p.category);cat=p.category}
+  if(p.unit){const o=[...$('unit').options].find(o=>o.text===p.unit);if(o)$('unit').value=o.text}
+  if(!$('qty').value)$('qty').value='1';costTouched=false;setCost();$('qty').focus();$('qty').select()}
+$('tiles').onclick=e=>{const t=e.target.closest('.tile');if(t)selectP(t.dataset.id)};
+async function shrink(f){const b=await createImageBitmap(f);const k=Math.min(1,700/Math.max(b.width,b.height));const c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(new Error('Bild nicht lesbar')),'image/jpeg',.82))}
+async function upPhoto(id,f){const b=await shrink(f);const data=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(b)});
+  await api('uploadPhoto',{id,data,mime:'image/jpeg'});await load()}
+$('ac').innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('ac').value='Zubereitete Speisen';
+$('af').onsubmit=async e=>{e.preventDefault();if(!db)return;const name=$('an').value.trim();if(!name){$('amsg').textContent='Bitte Namen eingeben.';$('an').focus();return}
+  const bc=clean($('ab').value),id=bc?(bcIdx.get(bc)||bc):'p-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const pr=parseFloat($('ap').value),old=prods.get(id)||{};
+  const d={...old,name,category:$('ac').value,unit:$('au').value,price:pr>=0?pr:(old.price??null)};if(bc)d.barcode=bc;
+  $('asave').disabled=true;$('amsg').textContent='Wird gespeichert…';
+  try{await api('saveProduct',{id,product:d});const f=$('af1').files[0];if(f){$('amsg').textContent='Foto wird hochgeladen…';await upPhoto(id,f)}else await load()
+    $('amsg').textContent='✓ '+name+' gespeichert.';['an','ab','ap','af1'].forEach(i=>$(i).value='')}
+  catch(err){$('amsg').textContent='Fehler: '+(err.message||err)}
+  $('asave').disabled=false};
+$('bc').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();lookup()}});
+$('bc').addEventListener('change',lookup);
+$('qty').addEventListener('input',setCost);$('unit').addEventListener('change',setCost);
+$('cost').addEventListener('input',()=>costTouched=true);
+const bump=d=>{const q=Math.max(0,(parseFloat($('qty').value)||0)+d);$('qty').value=String(Math.round(q*100)/100);setCost()};
+$('plus').onclick=()=>bump(1);$('minus').onclick=()=>bump(-1);
+let zx=null;
+const loadZX=()=>zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=()=>no(new Error('Scanner-Bibliothek nicht geladen'));document.head.appendChild(s)}));
+$('pic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;msg('','Barcode wird gelesen…');
+  const url=URL.createObjectURL(f);let code='';
+  try{if('BarcodeDetector'in window){const img=await createImageBitmap(f);const r=await new BarcodeDetector().detect(img);code=r[0]?.rawValue||''}}catch(err){}
+  if(!code){try{const Z=await loadZX();const res=await new Z.BrowserMultiFormatReader().decodeFromImageUrl(url);code=res.getText()}catch(err){}}
+  URL.revokeObjectURL(url);
+  if(code){$('bc').value=code;msg('','');lookup()}else msg('err','Kein Barcode erkannt. Näher und scharf fotografieren, oder Nummer eintippen.')};
+function renderP(){const q=$('psearch').value.trim().toLowerCase();
+  const a=[...prods].sort((x,y)=>String(x[1].name).localeCompare(String(y[1].name),'de')).filter(([k,p])=>!q||k.includes(q)||String(p.name).toLowerCase().includes(q));
+  $('pcount').textContent=prods.size+' Produkte';
+  $('ptab').innerHTML=a.length?a.slice(0,300).map(([k,p])=>`<tr><td>${p.img?`<img src="${blob(p.img)}" alt="" loading="lazy">`:`<span class="pic">${esc(ini(p.name))}</span>`}<label class="btn sm" style="margin-top:4px">${p.img?'Ändern':'+ Foto'}<input type="file" accept="image/*" data-up="${esc(k)}" hidden></label></td><td>${esc(bcOf(k,p))}</td><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.unit)}</td><td class="n">${p.price!=null?'€'+esc(Number(p.price).toFixed(2)):''}</td><td><button class="x" data-p="${esc(k)}" type="button">Löschen</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty">${prods.size?'Nichts gefunden.':'Noch keine Produkte – Liste unten importieren.'}</td></tr>`
+  const all=[...prods].sort((x,y)=>String(x[1].name).localeCompare(String(y[1].name),'de'));
+  $('tilew').hidden=!all.length;
+  $('tiles').innerHTML=all.map(([k,p])=>`<button type="button" class="tile" data-id="${esc(k)}" aria-pressed="${k===curId}">${p.img?`<img src="${blob(p.img)}" alt="" loading="lazy">`:`<span class="pic">${esc(ini(p.name))}</span>`}${esc(p.name)}</button>`).join('');
+}
+$('psearch').oninput=renderP;
+$('ptab').addEventListener('change',async e=>{const i=e.target.closest('input[data-up]');if(!i)return;const f=i.files[0];i.value='';if(!f)return;
+  $('pmsg').textContent='Foto wird hochgeladen…';try{await upPhoto(i.dataset.up,f);$('pmsg').textContent='✓ Foto gespeichert.'}catch(err){$('pmsg').textContent='Fehler: '+(err.message||err)}});
+$('ptab').onclick=async e=>{const b=e.target.closest('.x');if(!b||!db)return;
+  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Bestätigen';setTimeout(()=>{b.dataset.c='';b.textContent='Löschen'},4000);return}
+  try{await api('delProduct',{id:b.dataset.p});await load()}catch(err){$('pmsg').textContent='Fehler: '+(err.message||err)}};
+const num=v=>{v=String(v||'').replace(/[€\s]/g,'');if(/,\d{1,2}$/.test(v))v=v.replace(/\./g,'').replace(',','.');const n=parseFloat(v);return n>=0?n:null};
+const UNITS={'kg':'kg','stück':'Stück','stk':'Stück','st':'Stück','liter':'Liter','l':'Liter','portion':'Portion'};
+async function imp(text){if(!db)return;const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const out=[];for(const l of lines){const c=l.split(l.includes('\t')?'\t':l.includes(';')?';':',').map(x=>x.trim().replace(/^"|"$/g,''));const bc=clean(c[0]);
+    if(!bc||!c[1]||/barcode|ean|code/i.test(c[0]))continue;
+    const u=UNITS[(c[3]||'').toLowerCase()]||(c[3]?c[3]:'Stück');
+    out.push([bc,{name:c[1],category:c[2]||'',unit:u,price:num(c[4])}])}
+  if(!out.length){$('pmsg').textContent='Keine gültigen Zeilen gefunden.';return}
+  let n=0;$('pimp').disabled=true;
+  $('pmsg').textContent='Wird gespeichert…';
+  for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);try{await api('importProducts',{items:part.map(([id,p])=>({id,...p,barcode:id}))});n+=part.length}catch(e){$('pmsg').textContent='Fehler: '+e.message}$('pmsg').textContent=n+' / '+out.length+' gespeichert…'}
+  await load();
+  $('pimp').disabled=false;$('pmsg').textContent='✓ '+n+' Produkte importiert'+(n<out.length?' ('+(out.length-n)+' fehlgeschlagen)':'');if(n===out.length)$('ptext').value=''}
+$('pimp').onclick=()=>imp($('ptext').value);
+$('pfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)imp(await f.text())};
+async function load(){
+  try{const j=await api('list');db=true;
+    rows=(j.entries||[]).map(r=>({...r,qty:+r.qty||0,cost:r.cost===''||r.cost==null?null:+r.cost,ts:+r.ts||0})).sort((a,b)=>b.ts-a.ts);
+    const D=window.DEFAULT_IMG||{};prods=new Map((j.products||[]).map(p=>[String(p.id),{...p,img:p.img||D[p.id]||'',barcode:String(p.barcode||''),price:p.price===''||p.price==null?null:+p.price}]));
+    bcIdx=new Map();prods.forEach((p,k)=>{const b=bcOf(k,p);if(b)bcIdx.set(String(b),k)});
+    status('on','Mit dem System verbunden');$('send').disabled=false;render();renderP();if($('bc').value&&!cur)lookup()}
+  catch(err){db=false;status('off',cfg.url?'Fehler: '+err.message:'Nicht eingerichtet');if(!cfg.url)$('setup').hidden=false;
+    if(!rows.length)$('list').innerHTML='<li class="empty">Keine Verbindung zum System.</li>'}}
+$('setb').onclick=()=>{$('setup').hidden=!$('setup').hidden;$('surl').value=cfg.url||'';$('spin').value=cfg.pin||''};
+$('sf').onsubmit=async e=>{e.preventDefault();const url=$('surl').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)){$('smsg').textContent='Bitte die Web-App-URL von script.google.com einfügen.';return}
+  cfg={url,pin:$('spin').value.trim()};try{localStorage.setItem('fw-cfg',JSON.stringify(cfg))}catch(e){}
+  $('smsg').textContent='Verbinde…';await load();$('smsg').textContent=db?'✓ Verbunden':'Verbindung fehlgeschlagen – URL und PIN prüfen.';if(db)$('setup').hidden=true};
+$('surl').value=cfg.url||'';
+load();setInterval(()=>{if(cfg.url&&!busy&&document.visibilityState==='visible')load()},30000);
+}
+</script>
+</body>
+</html>
